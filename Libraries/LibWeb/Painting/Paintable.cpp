@@ -229,17 +229,26 @@ CSSPixelPoint Paintable::box_type_agnostic_position() const
         return static_cast<PaintableBox const*>(this)->absolute_position();
 
     VERIFY(is_inline());
+CSSPixelPoint position { 0, 0 };
 
-    CSSPixelPoint position;
-    if (auto const* block = containing_block(); block && is<Painting::PaintableWithLines>(*block)) {
-        auto const& fragments = static_cast<Painting::PaintableWithLines const&>(*block).fragments();
-        if (!fragments.is_empty()) {
-            position = fragments[0].absolute_rect().location();
+if (auto const* block = containing_block(); block && is<Painting::PaintableWithLines>(*block)) {
+    auto const& fragments = static_cast<Painting::PaintableWithLines const&>(*block).fragments();
+    if (!fragments.is_empty()) {
+        auto const& rect = fragments[0].absolute_rect();
+        if (rect.width() >= 0 && rect.height() >= 0) {
+            position = rect.location();
+        } else {
+            // Guard against invalid or negative rect sizes
+            position = { max(rect.x(), 0), max(rect.y(), 0) };
         }
     }
-
-    return position;
+} else {
+    // Fallback: if no valid containing block, use a safe default
+    if (auto own_rect = absolute_rect(); own_rect.width() >= 0 && own_rect.height() >= 0)
+        position = own_rect.location();
 }
+
+return position;
 
 Painting::BorderRadiiData normalize_border_radii_data(Layout::Node const& node, CSSPixelRect const& rect, CSS::BorderRadiusData const& top_left_radius, CSS::BorderRadiusData const& top_right_radius, CSS::BorderRadiusData const& bottom_right_radius, CSS::BorderRadiusData const& bottom_left_radius)
 {
